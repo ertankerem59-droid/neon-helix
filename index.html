@@ -51,8 +51,8 @@ let burst = [], flashX = 0, flashY = 0;
 
 function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} }
 function updateHud() {
-  $("levelText").textContent = Seviye ${save.level} · ${layer}/10;
-  $("lifeText").textContent = ♥️ ${save.lives}/${MAX};
+  $("levelText").textContent = "Seviye " + save.level + " · " + layer + "/10";
+  $("lifeText").textContent = "♥️ " + save.lives + "/" + MAX;
 }
 function recharge(now = Date.now()) {
   if (save.lives >= MAX) return;
