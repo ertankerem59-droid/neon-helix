@@ -51,8 +51,8 @@ let burst = [], flashX = 0, flashY = 0;
 
 function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} }
 function updateHud() {
-  $("levelText").textContent = "Seviye " + save.level + " · " + layer + "/10";
-  $("lifeText").textContent = "♥️ " + save.lives + "/" + MAX;
+  $("levelText").textContent = "Seviye" + save.level + " · " + layer + "/10";
+  $("lifeText").textContent = "♥️" + save.lives + "/" + MAX;
 }
 function recharge(now = Date.now()) {
   if (save.lives >= MAX) return;
@@ -159,8 +159,7 @@ function checkWait() {
   const seconds = Math.max(0, Math.ceil((save.next - Date.now()) / 1000));
   const hh = Math.floor(seconds / 3600);
   const mm = Math.floor(seconds / 60) % 60;
-  $("desc").textContent = Sonraki can: ${hh} sa ${mm} dk ${seconds % 60} sn;
-}
+  $("desc").textContent = "Sonraki can: " + hh + " sa " + mm + " dk " + (seconds % 60) + " sn";
 setInterval(() => { recharge(); checkWait(); }, 1000);
 
 function ballLane(now) {
@@ -202,7 +201,7 @@ function afterImpact() {
         save.fails = 0; changeLives(1); begin();
       }]]);
   } else if (!save.lives) waitLives();
-  else panel("Tekrar dene", ${layer}/10 katman geçtin. Desen değişmeyecek.,
+  else panel("Tekrar dene", layer + "/10 katman geçtin. Desen değişmeyecek.",
     [["Aynı seviyeyi baştan oyna", () => begin()]]);
 }
 function complete() {
