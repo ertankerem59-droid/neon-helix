@@ -5,31 +5,56 @@ on:
 
 jobs:
   apk:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+    runs-on: ubuntu-24.04
 
-      - uses: actions/setup-java@v4
+    steps:
+      - name: Oyun dosyalarını al
+        uses: actions/checkout@v5
+
+      - name: Java 17'yi hazırla
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Android SDK araçlarını hazırla
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Gradle'ı hazırla
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
 
       - name: Android projesini oluştur
+        shell: bash
         run: |
-          mkdir -p app/src/main/assets app/src/main/java/com/neonhelix/game
+          if [[ ! -f index.html ]]; then
+            echo "::error::Depo ana klasöründe index.html bulunamadı."
+            exit 1
+          fi
+
+          mkdir -p app/src/main/assets
+          mkdir -p app/src/main/java/com/neonhelix/game
           cp index.html app/src/main/assets/index.html
 
           cat > settings.gradle <<'EOF'
           pluginManagement {
-              repositories { google(); mavenCentral(); gradlePluginPortal() }
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
           }
+
           dependencyResolutionManagement {
-              repositories { google(); mavenCentral() }
+              repositories {
+                  google()
+                  mavenCentral()
+              }
           }
+
           rootProject.name = 'NeonHelix'
           include ':app'
           EOF
@@ -38,9 +63,11 @@ jobs:
           plugins {
               id 'com.android.application' version '8.9.2'
           }
+
           android {
               namespace 'com.neonhelix.game'
               compileSdk 35
+
               defaultConfig {
                   applicationId 'com.neonhelix.game'
                   minSdk 23
@@ -53,17 +80,19 @@ jobs:
 
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-            <application android:label="Neon Helix"
-                         android:theme="@android:style/Theme.Material.NoActionBar">
-              <activity android:name=".MainActivity"
-                        android:exported="true"
-                        android:screenOrientation="portrait">
-                <intent-filter>
-                  <action android:name="android.intent.action.MAIN"/>
-                  <category android:name="android.intent.category.LAUNCHER"/>
-                </intent-filter>
-              </activity>
-            </application>
+              <application
+                  android:label="Neon Helix"
+                  android:theme="@android:style/Theme.Material.NoActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:screenOrientation="portrait">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
           </manifest>
           EOF
 
@@ -75,50 +104,66 @@ jobs:
           import android.view.View;
           import android.webkit.WebView;
           import java.io.BufferedReader;
+          import java.io.IOException;
           import java.io.InputStreamReader;
           import java.nio.charset.StandardCharsets;
 
           public class MainActivity extends Activity {
               @Override
-              public void onCreate(Bundle state) {
+              protected void onCreate(Bundle state) {
                   super.onCreate(state);
+
                   getWindow().getDecorView().setSystemUiVisibility(
-                      View.SYSTEM_UI_FLAG_FULLSCREEN |
-                      View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
-                      View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                      View.SYSTEM_UI_FLAG_FULLSCREEN
+                      | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                      | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                   );
+
                   WebView game = new WebView(this);
                   game.getSettings().setJavaScriptEnabled(true);
                   game.getSettings().setDomStorageEnabled(true);
+                  game.getSettings().setAllowFileAccess(false);
+                  game.getSettings().setAllowContentAccess(false);
                   setContentView(game);
 
                   try (BufferedReader reader = new BufferedReader(
-                           new InputStreamReader(getAssets().open("index.html"),
-                                                 StandardCharsets.UTF_8))) {
+                      new InputStreamReader(
+                          getAssets().open("index.html"),
+                          StandardCharsets.UTF_8
+                      )
+                  )) {
                       StringBuilder html = new StringBuilder();
                       String line;
                       while ((line = reader.readLine()) != null) {
                           html.append(line).append('\n');
                       }
-                      game.loadDataWithBaseURL("https://neonhelix.invalid/",
-                          html.toString(), "text/html", "UTF-8", null);
-                  } catch (java.io.IOException e) {
-                      game.loadData("Oyun dosyası açılamadı.", "text/plain", "UTF-8");
+
+                      game.loadDataWithBaseURL(
+                          "https://neonhelix.invalid/",
+                          html.toString(),
+                          "text/html",
+                          "UTF-8",
+                          null
+                      );
+                  } catch (IOException e) {
+                      game.loadData(
+                          "<p>Oyun dosyası açılamadı.</p>",
+                          "text/html; charset=UTF-8",
+                          null
+                      );
                   }
               }
           }
           EOF
 
-      - name: Android SDK araçlarını hazırla
-        uses: android-actions/setup-android@v3
-
       - name: APK'yı derle
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
           gradle --no-daemon :app:assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk Neon-Helix.apk
 
-      - uses: actions/upload-artifact@v4
+      - name: APK'yı indirmeye hazırla
+        uses: actions/upload-artifact@v4
         with:
           name: Neon-Helix-APK
           path: Neon-Helix.apk
+          if-no-files-found: error
